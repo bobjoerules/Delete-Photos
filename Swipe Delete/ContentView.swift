@@ -29,203 +29,28 @@ struct ContentView: View {
     init() {
             _currentEmoji = State(initialValue: emojis.randomElement() ?? "😀")
         }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         ZStack {
             NavigationStack {
                 ZStack {
-                    ZStack {
-                        VStack {
-                            LinearGradient(
-                                colors: [activeFlashColor, activeFlashColor.opacity(0.0)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: 180)
-                            .ignoresSafeArea(edges: .top)
-                            Spacer()
-                        }
-                        VStack {
-                            Spacer()
-                            LinearGradient(
-                                colors: [activeFlashColor.opacity(0.0), activeFlashColor],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: 150)
-                            .ignoresSafeArea(edges: .bottom)
-                        }
-                    }
-                    .opacity(flashOpacity)
-                    .allowsHitTesting(false)
-                    
-                    VStack {
-                        ZStack {
-                HStack {
-                    Spacer()
-                    Button(action: {
-                        if hapticsEnabled {
-                            impact.impactOccurred()
-                        }
-                        shareCurrentPhoto()
-                    }) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Color.primary)
-                            .padding(10)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .disabled(currentImage == nil)
-                }
-                VStack {
-                    Text("Swipe Delete")
-                        .font(.largeTitle)
-                        .bold()
-                        .padding()
-                }
-                HStack {
-                    if hiddenFolderEnabled {
-                        Button(action: {
-                            if hapticsEnabled { impact.impactOccurred() }
-                            isCreatingPasscode = !PasscodeManager.shared.hasPasscode()
-                            showingPasscodePrompt = true
-                        }) {
-                            Image(systemName: "lock.circle")
-                                .font(.system(size: 22))
-                                .padding(10)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
+                    flashFeedbackOverlay
+
+                    if verticalSizeClass == .compact {
+                        landscapeLayout
                     } else {
-                        Button(action: {
-                            currentEmoji = emojis.randomElement() ?? "😀"
-                            if hapticsEnabled {
-                                impact.impactOccurred()
-                            }
-                        }) {
-                            Text(currentEmoji)
-                                .font(.system(size: 22))
-                                .padding(10)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .buttonRepeatBehavior(.enabled)
-                    }
-                    Spacer()
-                }
-            }
-            .padding(.horizontal)
-            VStack {
-                VStack {
-                    ZStack {
-                        if let currentImage = currentImage {
-                            Image(uiImage: currentImage)
-                                .resizable()
-                                .scaledToFit()
-                                .opacity(Double(1 - min(abs(swipeOffset.width) / 300, 1)))
-                                .offset(x: swipeOffset.width, y: swipeOffset.height)
-                                .rotationEffect(.degrees(Double(swipeOffset.width / 10)))
-                                .scaleEffect(1 - min(abs(swipeOffset.width)/500, 0.5))
-                                .gesture(
-                                    DragGesture()
-                                        .onChanged {
-                                            value in swipeOffset = CGSize(width: value.translation.width, height: 0)
-                                        }
-                                        .onEnded { value in handleSwipe(value: value) }
-                                )
-                        } else {
-                            Text("No photo loaded")
-                                .foregroundStyle(.secondary)
-                        }
-                        VStack {
-                            HStack {
-                                Spacer()
-                                 if currentIndex < photos.count && selectedForDeletion.contains(photos[currentIndex].localIdentifier) {
-                                    Image(systemName: "trash.circle.fill")
-                                        .resizable()
-                                        .frame(width: 50, height: 50)
-                                        .foregroundColor(.red)
-                                        .padding()
-                                }
-                            }
-                            Spacer()
-                        }
+                        portraitLayout
                     }
                 }
-                .frame(maxHeight: .infinity)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                if !photos.isEmpty && currentImage != nil {
-                    Text("\(currentIndex) / \(photos.count)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 8)
-                        .transition(.opacity)
-                }
-                ZStack {
-                    HStack {
-                        Spacer()
-                        NavigationLink(destination: SettingsView(
-                            resetData: resetData
-                        )) {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 22))
-                                .foregroundStyle(Color.primary)
-                                .padding(10)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .simultaneousGesture(TapGesture().onEnded {
-                            if hapticsEnabled {
-                                impact.impactOccurred()
-                            }
-                        })
-                    }
-                    Button(action: {
-                        if hapticsEnabled {
-                            impact.impactOccurred()
-                        }
-                        deleteSelectedPhotos()
-                    }) {
-                        Label("Delete Selected", systemImage: "trash")
-                            .padding()
-                            .opacity(selectedForDeletion.isEmpty ? 0.3 : 1)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(selectedForDeletion.isEmpty ? .gray : .red)
-                    .disabled(selectedForDeletion.isEmpty)
-                    HStack {
-                        Button(action: {
-                            if hapticsEnabled {
-                                if currentIndex > 0 {
-                                    impact.impactOccurred()
-                                }
-                            }
-                            undoLastSwipe()
-                        }) {
-                            Image(systemName: "arrow.uturn.backward.circle")
-                                .font(.system(size: 22))
-                                .foregroundStyle(Color.primary.opacity(delaycurrentIndex == 0 ? 0.3 : 1.0))
-                                .padding(10)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .buttonRepeatBehavior(.enabled)
-                        .disabled(delaycurrentIndex == 0)
-                        Spacer()
-                    }
-                }
-                .padding(.horizontal)
                 .navigationDestination(isPresented: $showHiddenVault) {
                     HiddenVaultView()
                         .environmentObject(vaultStore)
                 }
             }
-        }
-    }
-}
-        .edgesIgnoringSafeArea(.bottom)
-        .onAppear {
+            .edgesIgnoringSafeArea(.bottom)
+            .onAppear {
                 loadPhotos()
                 let center = NotificationCenter.default
                 center.addObserver(forName: UIApplication.willEnterForegroundNotification,
@@ -233,13 +58,21 @@ struct ContentView: View {
                     loadPhotos()
                 }
             }
-        .onChange(of: showHiddenVault) { oldValue, newValue in
-            if !newValue {
-                loadPhotos()
+            .onChange(of: showHiddenVault) { oldValue, newValue in
+                if !newValue {
+                    loadPhotos()
+                }
             }
-        }
-        .blur(radius: showingPasscodePrompt ? 20 : 0)
-        .allowsHitTesting(!showingPasscodePrompt)
+            .onChange(of: scenePhase) { oldPhase, newPhase in
+                if newPhase == .background {
+                    leaveHiddenVault()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                leaveHiddenVault()
+            }
+            .blur(radius: showingPasscodePrompt ? 20 : 0)
+            .allowsHitTesting(!showingPasscodePrompt)
 
             if showingPasscodePrompt {
                 PasscodeLockscreenView(
@@ -260,6 +93,279 @@ struct ContentView: View {
                 .zIndex(1)
             }
         }
+    }
+
+    private func leaveHiddenVault() {
+        if showHiddenVault {
+            showHiddenVault = false
+        }
+        if showingPasscodePrompt {
+            showingPasscodePrompt = false
+        }
+    }
+
+    private var flashFeedbackOverlay: some View {
+        ZStack {
+            VStack {
+                LinearGradient(
+                    colors: [activeFlashColor, activeFlashColor.opacity(0.0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 180)
+                .ignoresSafeArea(edges: .top)
+                Spacer()
+            }
+            VStack {
+                Spacer()
+                LinearGradient(
+                    colors: [activeFlashColor.opacity(0.0), activeFlashColor],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 150)
+                .ignoresSafeArea(edges: .bottom)
+            }
+        }
+        .opacity(flashOpacity)
+        .allowsHitTesting(false)
+    }
+
+    private var portraitLayout: some View {
+        VStack {
+            ZStack {
+                HStack {
+                    Spacer()
+                    shareButton
+                }
+                VStack {
+                    Text("Swipe Delete")
+                        .font(.largeTitle)
+                        .bold()
+                        .padding()
+                }
+                HStack {
+                    headerLeftButton
+                    Spacer()
+                }
+            }
+            .padding(.horizontal)
+
+            VStack {
+                photoCardView
+
+                if !photos.isEmpty && currentImage != nil {
+                    Text("\(currentIndex) / \(photos.count)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 8)
+                        .transition(.opacity)
+                }
+
+                ZStack {
+                    HStack {
+                        Spacer()
+                        settingsButton
+                    }
+                    deleteSelectedButton
+                    HStack {
+                        undoButton
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    private var landscapeLayout: some View {
+        HStack(spacing: 12) {
+            VStack {
+                headerLeftButton
+                Spacer()
+                undoButton
+            }
+            .padding(.vertical, 8)
+            .padding(.leading, 8)
+
+            VStack(spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("Swipe Delete")
+                        .font(.headline)
+                        .bold()
+                    if !photos.isEmpty && currentImage != nil {
+                        Text("(\(currentIndex) / \(photos.count))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .transition(.opacity)
+                    }
+                }
+                .padding(.top, 4)
+
+                photoCardView
+
+                deleteSelectedButton
+                    .padding(.bottom, 6)
+            }
+
+            VStack {
+                shareButton
+                Spacer()
+                settingsButton
+            }
+            .padding(.vertical, 8)
+            .padding(.trailing, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var headerLeftButton: some View {
+        if hiddenFolderEnabled {
+            Button(action: {
+                if hapticsEnabled { impact.impactOccurred() }
+                isCreatingPasscode = !PasscodeManager.shared.hasPasscode()
+                showingPasscodePrompt = true
+            }) {
+                Image(systemName: "lock.circle")
+                    .font(.system(size: 22))
+                    .padding(10)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+        } else {
+            Button(action: {
+                currentEmoji = emojis.randomElement() ?? "😀"
+                if hapticsEnabled {
+                    impact.impactOccurred()
+                }
+            }) {
+                Text(currentEmoji)
+                    .font(.system(size: 22))
+                    .padding(10)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .buttonRepeatBehavior(.enabled)
+        }
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        Button(action: {
+            if hapticsEnabled {
+                impact.impactOccurred()
+            }
+            shareCurrentPhoto()
+        }) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 22))
+                .foregroundStyle(Color.primary)
+                .padding(10)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .disabled(currentImage == nil)
+    }
+
+    @ViewBuilder
+    private var undoButton: some View {
+        Button(action: {
+            if hapticsEnabled {
+                if currentIndex > 0 {
+                    impact.impactOccurred()
+                }
+            }
+            undoLastSwipe()
+        }) {
+            Image(systemName: "arrow.uturn.backward.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(Color.primary.opacity(delaycurrentIndex == 0 ? 0.3 : 1.0))
+                .padding(10)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(delaycurrentIndex == 0)
+    }
+
+    @ViewBuilder
+    private var deleteSelectedButton: some View {
+        Button(action: {
+            if hapticsEnabled {
+                impact.impactOccurred()
+            }
+            deleteSelectedPhotos()
+        }) {
+            Label("Delete Selected", systemImage: "trash")
+                .padding(verticalSizeClass == .compact ? 8 : 16)
+                .opacity(selectedForDeletion.isEmpty ? 0.3 : 1)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(selectedForDeletion.isEmpty ? .gray : .red)
+        .disabled(selectedForDeletion.isEmpty)
+    }
+
+    @ViewBuilder
+    private var settingsButton: some View {
+        NavigationLink(destination: SettingsView(
+            resetData: resetData
+        )) {
+            Image(systemName: "gearshape")
+                .font(.system(size: 22))
+                .foregroundStyle(Color.primary)
+                .padding(10)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .simultaneousGesture(TapGesture().onEnded {
+            if hapticsEnabled {
+                impact.impactOccurred()
+            }
+        })
+    }
+
+    @ViewBuilder
+    private var photoCardView: some View {
+        ZStack {
+            if let currentImage = currentImage {
+                Image(uiImage: currentImage)
+                    .resizable()
+                    .scaledToFit()
+                    .opacity(Double(1 - min(abs(swipeOffset.width) / 300, 1)))
+                    .offset(x: swipeOffset.width, y: swipeOffset.height)
+                    .rotationEffect(.degrees(Double(swipeOffset.width / 10)))
+                    .scaleEffect(1 - min(abs(swipeOffset.width)/500, 0.5))
+                    .gesture(
+                        DragGesture()
+                            .onChanged { value in
+                                swipeOffset = CGSize(width: value.translation.width, height: 0)
+                            }
+                            .onEnded { value in
+                                handleSwipe(value: value)
+                            }
+                    )
+            } else {
+                Text("No photo loaded")
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack {
+                HStack {
+                    Spacer()
+                    if currentIndex < photos.count && selectedForDeletion.contains(photos[currentIndex].localIdentifier) {
+                        Image(systemName: "trash.circle.fill")
+                            .resizable()
+                            .frame(width: 50, height: 50)
+                            .foregroundColor(.red)
+                            .padding()
+                    }
+                }
+                Spacer()
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
     private func handleSwipe(value: DragGesture.Value) {
         let threshold: CGFloat = 100
